@@ -311,14 +311,30 @@ public class ConsoleUI {
                         printShortestPath(result2, start2, finish);
                         waitForEnter(reader);
                         break;
+                    case 18:
+                        clearConsole();
+                        System.out.println("18 - Определить множество вершин орграфа, расстояние от которых до заданной вершины не более N");
+                        System.out.print("Введите название целевой вершины: ");
+                        String targetVertex = reader.nextLine();
+                        System.out.print("Введите максимальное расстояние N: ");
+                        double maxDist = Double.parseDouble(reader.nextLine());
+                        List<String> matchingVertices = graph.verticesWithinDistanceTo(targetVertex, maxDist);
+                        if (matchingVertices.isEmpty()) {
+                            System.out.println("Подходящих вершин не найдено.");
+                        } else {
+                            System.out.println("Вершины, расстояние от которых до " + targetVertex + " не более " + maxDist + ":");
+                            matchingVertices.forEach(System.out::println);
+                        }
+                        waitForEnter(reader);
+                        break;
                     default:
-                        System.out.println("Введите верную команду - цифру 0-16!");
+                        System.out.println("Введите верную команду - цифру 0-18!");
                         waitForEnter(reader);
 
                 }
 
             } catch (NumberFormatException _) {
-                System.out.println("Введите верную команду - цифру 0-16!");
+                System.out.println("Введите верную команду - цифру 0-18!");
                 waitForEnter(reader);
             } catch (IllegalArgumentException e) {
                 System.out.println(e.getMessage());
@@ -345,6 +361,7 @@ public class ConsoleUI {
         System.out.println("15 - Определить каркас минимального веса в графе");
         System.out.println("16 - Вывести длины кратчайших путей от u до v1 и v2 (алгоритм Дейкстры)");
         System.out.println("17 - Вывести кратчайшие пути из вершин u1 и u2 до v (алгоритм Беллмана-Форда)");
+        System.out.println("18 - Определить множество вершин орграфа, расстояние от которых до заданной вершины не более N");
         System.out.println("0 - Выход");
     }
 

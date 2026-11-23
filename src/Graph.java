@@ -498,6 +498,90 @@ public class Graph {
         Collections.reverse(path);
         return new PathInfo(path, distance.get(to));
     }
+
+
+    public List<String> verticesWithinDistanceTo(String target, double maxDistance) {
+        if (!directed)
+            throw new IllegalArgumentException("Операция доступна только для ориентированного графа!");
+        checkVertexExists(target);
+        checkWeightsExist();
+
+
+        Map<String, Double> distanceToTarget = new HashMap<>();
+        for (String vertex : allVertices.keySet()) {
+            distanceToTarget.put(vertex, Double.POSITIVE_INFINITY);
+        }
+        distanceToTarget.put(target, 0.0);
+
+        int n = allVertices.size();
+        for (int pass = 1; pass < n; pass++) {
+            boolean changed = false;
+            for (Map.Entry<String, Neighbors> fromEntry : allVertices.entrySet()) {
+                String from = fromEntry.getKey();
+                for (Map.Entry<String, EdgeInfo> toEntry : fromEntry.getValue().neighborsMap.entrySet()) {
+                    String to = toEntry.getKey();
+                    double weight = toEntry.getValue().weight;
+                    if (!Double.isInfinite(distanceToTarget.get(to))) {
+                        double candidate = distanceToTarget.get(to) + weight;
+                        if (candidate < distanceToTarget.get(from)) {
+                            distanceToTarget.put(from, candidate);
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            if (!changed) {
+                break;
+            }
+        }
+
+
+        Set<String> affectedByNegativeCycle = new HashSet<>();
+        for (Map.Entry<String, Neighbors> fromEntry : allVertices.entrySet()) {
+            String from = fromEntry.getKey();
+            for (Map.Entry<String, EdgeInfo> toEntry : fromEntry.getValue().neighborsMap.entrySet()) {
+                String to = toEntry.getKey();
+                double weight = toEntry.getValue().weight;
+                if (!Double.isInfinite(distanceToTarget.get(to))
+                        && distanceToTarget.get(to) + weight < distanceToTarget.get(from)) {
+                    affectedByNegativeCycle.add(from);
+                }
+            }
+        }
+
+
+        Queue<String> queue = new ArrayDeque<>(affectedByNegativeCycle);
+        while (!queue.isEmpty()) {
+            String current = queue.poll();
+            for (Map.Entry<String, Neighbors> entry : allVertices.entrySet()) {
+                String pred = entry.getKey();
+                if (entry.getValue().neighborsMap.containsKey(current) && affectedByNegativeCycle.add(pred)) {
+                    queue.add(pred);
+                }
+            }
+        }
+
+        List<String> result = new ArrayList<>();
+        for (String vertex : allVertices.keySet()) {
+            if (affectedByNegativeCycle.contains(vertex)) {
+                result.add(vertex);
+            } else {
+                double dist = distanceToTarget.get(vertex);
+                if (!Double.isInfinite(dist) && dist <= maxDistance) {
+                    result.add(vertex);
+                }
+            }
+        }
+        return result;
+    }
+
+    private void checkWeightsExist() {
+        for (Edge edge : getListOfEdges()) {
+            if (edge.weight() == null)
+                throw new IllegalArgumentException("У всех рёбер должен быть вес! Нет веса у ребра " +
+                        edge.from() + "-" + edge.to());
+        }
+    }
 }
 
 

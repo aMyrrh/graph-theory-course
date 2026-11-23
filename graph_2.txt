@@ -1,11 +1,9 @@
-undirected
-A-B 4
-A-C 7 дорога
-B-C 2
-B-D 5.5
-C-D 3 путь
-D-E 1
-E-E 6 петля
-F-G 8
-G-H -2
-I
+directed
+U1-A 5
+A-V 6
+U1-B 2
+B-A 1
+U2-B 8
+U2-C 3
+C-V 7
+X-Y 4

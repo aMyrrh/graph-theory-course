@@ -462,7 +462,6 @@ public class Graph {
     public PathInfo bellmanFord(String from, String to) {
         checkVertexExists(from);
         checkVertexExists(to);
-        checkWeightsForShortestPaths();
 
         Map<String, Double> distance = new HashMap<>();
         Map<String, String> parent = new HashMap<>();
@@ -487,6 +486,19 @@ public class Graph {
             }
             if (!changed)
                 break;
+        }
+
+        // Проверка наличия цикла отрицательного веса, достижимого из from
+        for (Map.Entry<String, Neighbors> start : allVertices.entrySet()) {
+            double distanceToStart = distance.get(start.getKey());
+            if (Double.isInfinite(distanceToStart))
+                continue;
+            for (Map.Entry<String, EdgeInfo> arc : start.getValue().neighborsMap.entrySet()) {
+                double candidate = distanceToStart + arc.getValue().weight;
+                if (candidate < distance.get(arc.getKey())) {
+                    throw new IllegalArgumentException("В графе обнаружен цикл отрицательного веса!");
+                }
+            }
         }
 
         if (Double.isInfinite(distance.get(to)))

@@ -311,13 +311,20 @@ public class ConsoleUI {
                         printShortestPath(result2, start2, finish);
                         waitForEnter(reader);
                         break;
-                    case 18:
+                    case 18: {
                         clearConsole();
                         System.out.println("18 - Определить множество вершин орграфа, расстояние от которых до заданной вершины не более N");
                         System.out.print("Введите название целевой вершины: ");
                         String targetVertex = reader.nextLine();
                         System.out.print("Введите максимальное расстояние N: ");
-                        double maxDist = Double.parseDouble(reader.nextLine());
+                        double maxDist;
+                        try {
+                            maxDist = Double.parseDouble(reader.nextLine());
+                        } catch (NumberFormatException e) {
+                            System.out.println("Введите корректное числовое значение для N!");
+                            waitForEnter(reader);
+                            break;
+                        }
                         List<String> matchingVertices = graph.verticesWithinDistanceTo(targetVertex, maxDist);
                         if (matchingVertices.isEmpty()) {
                             System.out.println("Подходящих вершин не найдено.");
@@ -327,14 +334,37 @@ public class ConsoleUI {
                         }
                         waitForEnter(reader);
                         break;
+                    }
+                    case 19: {
+                        clearConsole();
+                        System.out.println("19 - Найти максимальный поток из истока s в сток t (алгоритм Диница)");
+                        System.out.print("Введите название вершины-истока (s): ");
+                        String flowSource = reader.nextLine();
+                        System.out.print("Введите название вершины-стока (t): ");
+                        String flowSink = reader.nextLine();
+                        MaxFlowResult flowResult = graph.maxFlow(flowSource, flowSink);
+                        System.out.println("Максимальный поток из " + flowSource + " в " + flowSink + ": " + flowResult.maxFlow());
+                        System.out.println("Потоки по рёбрам (поток / пропускная способность):");
+                        for (Edge e : flowResult.flowEdges()) {
+                            double cap = graph.getListOfEdges().stream()
+                                    .filter(orig -> orig.from().equals(e.from()) && orig.to().equals(e.to()))
+                                    .findFirst()
+                                    .map(Edge::weight)
+                                    .orElse(0.0);
+                            System.out.println("  " + e.from() + " -> " + e.to() + ": " + e.weight() + " / " + cap +
+                                    (e.label() != null ? " [" + e.label() + "]" : ""));
+                        }
+                        waitForEnter(reader);
+                        break;
+                    }
                     default:
-                        System.out.println("Введите верную команду - цифру 0-18!");
+                        System.out.println("Введите верную команду - цифру 0-19!");
                         waitForEnter(reader);
 
                 }
 
             } catch (NumberFormatException _) {
-                System.out.println("Введите верную команду - цифру 0-18!");
+                System.out.println("Введите верную команду - цифру 0-19!");
                 waitForEnter(reader);
             } catch (IllegalArgumentException e) {
                 System.out.println(e.getMessage());
@@ -362,6 +392,7 @@ public class ConsoleUI {
         System.out.println("16 - Вывести длины кратчайших путей от u до v1 и v2 (алгоритм Дейкстры)");
         System.out.println("17 - Вывести кратчайшие пути из вершин u1 и u2 до v (алгоритм Беллмана-Форда)");
         System.out.println("18 - Определить множество вершин орграфа, расстояние от которых до заданной вершины не более N");
+        System.out.println("19 - Найти максимальный поток из истока s в сток t (алгоритм Диница)");
         System.out.println("0 - Выход");
     }
 

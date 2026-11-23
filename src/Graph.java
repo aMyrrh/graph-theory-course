@@ -506,7 +506,6 @@ public class Graph {
         checkVertexExists(target);
         checkWeightsExist();
 
-
         Map<String, Double> distanceToTarget = new HashMap<>();
         for (String vertex : allVertices.keySet()) {
             distanceToTarget.put(vertex, Double.POSITIVE_INFINITY);
@@ -535,7 +534,6 @@ public class Graph {
             }
         }
 
-
         Set<String> affectedByNegativeCycle = new HashSet<>();
         for (Map.Entry<String, Neighbors> fromEntry : allVertices.entrySet()) {
             String from = fromEntry.getKey();
@@ -549,13 +547,24 @@ public class Graph {
             }
         }
 
+        // Строим список предшественников (v -> u для исходной дуги u -> v),
+        // чтобы быстро обойти все вершины, имеющие путь в цикл отрицательного веса
+        Map<String, List<String>> incomingVertices = new HashMap<>();
+        for (String vertex : allVertices.keySet()) {
+            incomingVertices.put(vertex, new ArrayList<>());
+        }
+        for (Map.Entry<String, Neighbors> entry : allVertices.entrySet()) {
+            String from = entry.getKey();
+            for (String to : entry.getValue().neighborsMap.keySet()) {
+                incomingVertices.get(to).add(from);
+            }
+        }
 
         Queue<String> queue = new ArrayDeque<>(affectedByNegativeCycle);
         while (!queue.isEmpty()) {
             String current = queue.poll();
-            for (Map.Entry<String, Neighbors> entry : allVertices.entrySet()) {
-                String pred = entry.getKey();
-                if (entry.getValue().neighborsMap.containsKey(current) && affectedByNegativeCycle.add(pred)) {
+            for (String pred : incomingVertices.get(current)) {
+                if (affectedByNegativeCycle.add(pred)) {
                     queue.add(pred);
                 }
             }
@@ -581,6 +590,118 @@ public class Graph {
                 throw new IllegalArgumentException("У всех рёбер должен быть вес! Нет веса у ребра " +
                         edge.from() + "-" + edge.to());
         }
+    }
+
+    public MaxFlowResult maxFlow(String source, String sink) {
+        if (!directed)
+            throw new IllegalArgumentException("Максимальный поток ищется только для ориентированного графа!");
+        checkVertexExists(source);
+        checkVertexExists(sink);
+        if (source.equals(sink))
+            throw new IllegalArgumentException("Исток и сток должны быть разными вершинами!");
+
+        for (Edge edge : getListOfEdges()) {
+            if (edge.weight() == null)
+                throw new IllegalArgumentException("У всех рёбер должна быть задана пропускная способность (вес)! Нет веса у ребра " +
+                        edge.from() + "-" + edge.to());
+            if (edge.weight() < 0)
+                throw new IllegalArgumentException("Пропускная способность не может быть отрицательной! Ребро " +
+                        edge.from() + "-" + edge.to() + " имеет вес " + edge.weight());
+        }
+
+        List<String> vertices = new ArrayList<>(allVertices.keySet());
+        Map<String, Integer> vertexIndex = new HashMap<>();
+        for (int i = 0; i < vertices.size(); i++) {
+            vertexIndex.put(vertices.get(i), i);
+        }
+
+        int n = vertices.size();
+        int s = vertexIndex.get(source);
+        int t = vertexIndex.get(sink);
+
+        List<List<ResidualEdge>> adj = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            adj.add(new ArrayList<>());
+        }
+
+        List<ResidualEdge> originalEdges = new ArrayList<>();
+        for (Map.Entry<String, Neighbors> fromEntry : allVertices.entrySet()) {
+            int u = vertexIndex.get(fromEntry.getKey());
+            for (Map.Entry<String, EdgeInfo> toEntry : fromEntry.getValue().neighborsMap.entrySet()) {
+                int v = vertexIndex.get(toEntry.getKey());
+                double cap = toEntry.getValue().weight;
+                String label = toEntry.getValue().label;
+
+                ResidualEdge forward = new ResidualEdge(fromEntry.getKey(), toEntry.getKey(), v, cap, label, 0);
+                ResidualEdge backward = new ResidualEdge(toEntry.getKey(), fromEntry.getKey(), u, 0.0, null, 0);
+                forward.rev = adj.get(v).size();
+                backward.rev = adj.get(u).size();
+
+                adj.get(u).add(forward);
+                adj.get(v).add(backward);
+                originalEdges.add(forward);
+            }
+        }
+
+        double totalFlow = 0.0;
+        int[] level = new int[n];
+
+        while (dinicBfs(s, t, adj, level)) {
+            int[] ptr = new int[n];
+            while (true) {
+                double pushed = dinicDfs(s, t, Double.POSITIVE_INFINITY, adj, level, ptr);
+                if (pushed <= 1e-12)
+                    break;
+                totalFlow += pushed;
+            }
+        }
+
+        List<Edge> flowEdges = new ArrayList<>();
+        for (ResidualEdge edge : originalEdges) {
+            double flowValue = Math.max(0.0, Math.min(edge.capacity, edge.flow));
+            flowEdges.add(new Edge(edge.from, edge.to, flowValue, edge.label));
+        }
+
+        return new MaxFlowResult(totalFlow, flowEdges);
+    }
+
+    private boolean dinicBfs(int s, int t, List<List<ResidualEdge>> adj, int[] level) {
+        Arrays.fill(level, -1);
+        level[s] = 0;
+        Queue<Integer> queue = new ArrayDeque<>();
+        queue.add(s);
+
+        while (!queue.isEmpty()) {
+            int u = queue.poll();
+            for (ResidualEdge edge : adj.get(u)) {
+                if (level[edge.toIndex] < 0 && edge.capacity - edge.flow > 1e-12) {
+                    level[edge.toIndex] = level[u] + 1;
+                    queue.add(edge.toIndex);
+                }
+            }
+        }
+        return level[t] >= 0;
+    }
+
+    private double dinicDfs(int u, int t, double pushed, List<List<ResidualEdge>> adj, int[] level, int[] ptr) {
+        if (pushed <= 1e-12 || u == t)
+            return pushed;
+
+        for (; ptr[u] < adj.get(u).size(); ptr[u]++) {
+            ResidualEdge edge = adj.get(u).get(ptr[u]);
+            double available = edge.capacity - edge.flow;
+            if (level[edge.toIndex] != level[u] + 1 || available <= 1e-12)
+                continue;
+
+            double tr = dinicDfs(edge.toIndex, t, Math.min(pushed, available), adj, level, ptr);
+            if (tr <= 1e-12)
+                continue;
+
+            edge.flow += tr;
+            adj.get(edge.toIndex).get(edge.rev).flow -= tr;
+            return tr;
+        }
+        return 0.0;
     }
 }
 
@@ -629,4 +750,29 @@ record VertexDistance(String vertex, double distance) {
 
 // содержит кратчайший путь (вершины по порядку) и его длину
 record PathInfo(List<String> path, double length) {
+}
+
+// Ребро остаточной сети для алгоритма Диница: хранит исходные данные ребра,
+// текущий поток, пропускную способность и индекс обратного ребра
+class ResidualEdge {
+    final String from;
+    final String to;
+    final int toIndex;
+    final double capacity;
+    final String label;
+    double flow;
+    int rev;
+
+    ResidualEdge(String from, String to, int toIndex, double capacity, String label, double flow) {
+        this.from = from;
+        this.to = to;
+        this.toIndex = toIndex;
+        this.capacity = capacity;
+        this.label = label;
+        this.flow = flow;
+    }
+}
+
+// Результат расчёта максимального потока: величина потока и список рёбер с итоговыми значениями потока
+record MaxFlowResult(double maxFlow, List<Edge> flowEdges) {
 }

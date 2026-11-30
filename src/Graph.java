@@ -518,79 +518,62 @@ public class Graph {
         checkVertexExists(target);
         checkWeightsExist();
 
-        Map<String, Double> distanceToTarget = new HashMap<>();
-        for (String vertex : allVertices.keySet()) {
-            distanceToTarget.put(vertex, Double.POSITIVE_INFINITY);
+        List<String> vertices = new ArrayList<>(allVertices.keySet());
+        Map<String, Integer> vertexIndex = new HashMap<>();
+        int n = vertices.size();
+        double[][] distance = new double[n][n];
+        for (int i = 0; i < n; i++) {
+            vertexIndex.put(vertices.get(i), i);
+            Arrays.fill(distance[i], Double.POSITIVE_INFINITY);
+            distance[i][i] = 0.0;
         }
-        distanceToTarget.put(target, 0.0);
 
-        int n = allVertices.size();
-        for (int pass = 1; pass < n; pass++) {
-            boolean changed = false;
-            for (Map.Entry<String, Neighbors> fromEntry : allVertices.entrySet()) {
-                String from = fromEntry.getKey();
-                for (Map.Entry<String, EdgeInfo> toEntry : fromEntry.getValue().neighborsMap.entrySet()) {
-                    String to = toEntry.getKey();
-                    double weight = toEntry.getValue().weight;
-                    if (!Double.isInfinite(distanceToTarget.get(to))) {
-                        double candidate = distanceToTarget.get(to) + weight;
-                        if (candidate < distanceToTarget.get(from)) {
-                            distanceToTarget.put(from, candidate);
-                            changed = true;
-                        }
+        for (Edge edge : getListOfEdges()) {
+            int from = vertexIndex.get(edge.from());
+            int to = vertexIndex.get(edge.to());
+            if (edge.weight() < distance[from][to]) {
+                distance[from][to] = edge.weight();
+            }
+        }
+
+        // Флойд–Уоршелл: на каждом шаге разрешаем ещё одну промежуточную вершину.
+        for (int via = 0; via < n; via++) {
+            for (int from = 0; from < n; from++) {
+                if (distance[from][via] == Double.POSITIVE_INFINITY) {
+                    continue;
+                }
+                for (int to = 0; to < n; to++) {
+                    if (distance[via][to] == Double.POSITIVE_INFINITY) {
+                        continue;
+                    }
+                    double candidate = distance[from][via] + distance[via][to];
+                    if (candidate < distance[from][to]) {
+                        distance[from][to] = candidate;
                     }
                 }
             }
-            if (!changed) {
-                break;
-            }
         }
 
-        Set<String> affectedByNegativeCycle = new HashSet<>();
-        for (Map.Entry<String, Neighbors> fromEntry : allVertices.entrySet()) {
-            String from = fromEntry.getKey();
-            for (Map.Entry<String, EdgeInfo> toEntry : fromEntry.getValue().neighborsMap.entrySet()) {
-                String to = toEntry.getKey();
-                double weight = toEntry.getValue().weight;
-                if (!Double.isInfinite(distanceToTarget.get(to))
-                        && distanceToTarget.get(to) + weight < distanceToTarget.get(from)) {
-                    affectedByNegativeCycle.add(from);
-                }
+        int targetIndex = vertexIndex.get(target);
+        boolean[] affectedByNegativeCycle = new boolean[n];
+        for (int via = 0; via < n; via++) {
+            if (distance[via][via] >= 0 || distance[via][targetIndex] == Double.POSITIVE_INFINITY) {
+                continue;
             }
-        }
-
-        // Строим список предшественников (v -> u для исходной дуги u -> v),
-        // чтобы быстро обойти все вершины, имеющие путь в цикл отрицательного веса
-        Map<String, List<String>> incomingVertices = new HashMap<>();
-        for (String vertex : allVertices.keySet()) {
-            incomingVertices.put(vertex, new ArrayList<>());
-        }
-        for (Map.Entry<String, Neighbors> entry : allVertices.entrySet()) {
-            String from = entry.getKey();
-            for (String to : entry.getValue().neighborsMap.keySet()) {
-                incomingVertices.get(to).add(from);
-            }
-        }
-
-        Queue<String> queue = new ArrayDeque<>(affectedByNegativeCycle);
-        while (!queue.isEmpty()) {
-            String current = queue.poll();
-            for (String pred : incomingVertices.get(current)) {
-                if (affectedByNegativeCycle.add(pred)) {
-                    queue.add(pred);
+            // Из вершины можно повторять отрицательный цикл и затем уйти в цель.
+            for (int from = 0; from < n; from++) {
+                if (distance[from][via] != Double.POSITIVE_INFINITY) {
+                    affectedByNegativeCycle[from] = true;
                 }
             }
         }
 
         List<String> result = new ArrayList<>();
-        for (String vertex : allVertices.keySet()) {
-            if (affectedByNegativeCycle.contains(vertex)) {
-                result.add(vertex);
-            } else {
-                double dist = distanceToTarget.get(vertex);
-                if (!Double.isInfinite(dist) && dist <= maxDistance) {
-                    result.add(vertex);
-                }
+        for (int from = 0; from < n; from++) {
+            double distanceToTarget = distance[from][targetIndex];
+            if (affectedByNegativeCycle[from]
+                    || (distanceToTarget != Double.POSITIVE_INFINITY && distanceToTarget <= maxDistance)) {
+                result.add(vertices.get(from));
             }
         }
         return result;

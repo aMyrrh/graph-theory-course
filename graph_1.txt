@@ -1,8 +1,11 @@
 directed
-A-B 10
-A-C 2
-C-B 3
-B-D 4
-C-E 8
-E-D 1
-F-A 5
+P-A 4
+A-B -2
+B-A 1
+B-T 3
+U-T -1
+V-T 2
+T-C 0
+C-C -1
+X-X -1
+Z
